@@ -1,0 +1,85 @@
+# Cambodian Freshwater Fish Species Recognition System — .gitignore
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+parts/
+var/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# --- Virtual environments ---
+venv/
+.venv/
+env/
+ENV/
+.env
+
+# --- IDE / editor ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+*.ipynb
+
+# --- Model weights & checkpoints (large binary files) ---
+*.pt
+*.pth
+*.keras
+*.h5
+*.onnx
+*.pkl
+*.bin
+*.weights
+models/**/*.pt
+models/**/*.keras
+models/**/*.h5
+
+# --- Raw & processed dataset images (large, not committed) ---
+dataset/raw/**/*.jpg
+dataset/raw/**/*.jpeg
+dataset/raw/**/*.png
+dataset/processed/**/*.jpg
+dataset/processed/**/*.jpeg
+dataset/processed/**/*.png
+dataset/splits/*.json
+
+# --- Uploaded images (user data, not committed) ---
+storage/uploads/**/*
+
+# --- Excel database (primary store; not committed) ---
+database/*.xlsx
+database/backups/*.xlsx
+
+# --- Logs ---
+*.log
+logs/
+
+# --- OS ---
+desktop.ini
+
+# NOTE: research evidence IS tracked:
+# - results/metrics/*.json, *.csv  (evaluation metrics)
+# - results/graphs/*.png            (charts)
+# - results/confusion_matrices/*.png (confusion matrices)
+# - results/xai/*.png               (Grad-CAM / saliency overlays)
+# - dataset/metadata/*.json         (class map, manifest, duplicate report)
+# - training logs & configs
+# These are NOT ignored so they can be included as research evidence.
