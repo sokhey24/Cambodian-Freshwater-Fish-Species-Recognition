@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cambodian Freshwater Fish Recognition System</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ===== SIDEBAR ===== -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="32" height="32" rx="8" fill="#1e3a5f"/>
+            <path d="M8 20c0-4 3-7 7-7s7 3 7 7" stroke="#4ade80" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="16" cy="12" r="3" fill="#4ade80"/>
+            <path d="M22 18l4-2-4-2" stroke="#4ade80" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div class="logo-text">
+            <span class="logo-title">FishAI</span>
+            <span class="logo-sub">Cambodia Research</span>
+          </div>
+        </div>
+        <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <a href="#dashboard" class="nav-item active" data-page="dashboard">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="2" y="2" width="6" height="6" rx="1.5" stroke="currentColor" stroke-width="1.3"/><rect x="10" y="2" width="6" height="6" rx="1.5" stroke="currentColor" stroke-width="1.3"/><rect x="2" y="10" width="6" height="6" rx="1.5" stroke="currentColor" stroke-width="1.3"/><rect x="10" y="10" width="6" height="6" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>
+          <span>Dashboard</span>
+        </a>
+        <a href="#recognition" class="nav-item" data-page="recognition">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 2l2 4h4l-3 3 1 4-4-2-4 2 1-4-3-3h4z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+          <span>Fish Recognition</span>
+        </a>
+        <a href="#species" class="nav-item" data-page="species">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="1.3"/><path d="M9 5v4l3 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          <span>Species Library</span>
+        </a>
+        <a href="#dataset" class="nav-item" data-page="dataset">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 4h12M3 4v10a1 1 0 001 1h10a1 1 0 001-1V4M6 8h6M6 11h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          <span>Dataset Management</span>
+        </a>
+        <a href="#models" class="nav-item" data-page="models">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="3" y="3" width="12" height="4" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="3" y="9" width="12" height="4" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="3" y="15" width="12" height="0" stroke="currentColor" stroke-width="1.3"/></svg>
+          <span>Model Comparison</span>
+        </a>
+        <a href="#evaluation" class="nav-item" data-page="evaluation">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2 14l4-4 3 3 4-6 3 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Evaluation</span>
+        </a>
+        <a href="#history" class="nav-item" data-page="history">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 4h12M3 7h12M3 10h8M3 13h6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          <span>Prediction History</span>
+        </a>
+        <a href="#settings" class="nav-item" data-page="settings">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M9 2v2M9 14v2M2 9h2M14 9h2M4.2 4.2l1.4 1.4M12.4 12.4l1.4 1.4M4.2 13.8l1.4-1.4M12.4 5.6l1.4-1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          <span>Settings</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-badge">
+          <span class="status-dot"></span>
+          <span>Backend: Not connected</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <main class="main-content">
+      <header class="top-bar">
+        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M3 6h16M3 11h16M3 16h16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+        <div class="top-bar-title" id="pageTitle">Dashboard</div>
+        <div class="top-bar-actions">
+          <span class="status-badge-text">Backend: Not connected</span>
+        </div>
+      </header>
+
+      <div class="page-container">
+        <!-- ===== PAGE: DASHBOARD ===== -->
+        <section class="page active" id="page-dashboard">
+          <div class="page-header">
+            <h1>Cambodian Freshwater Fish Recognition System</h1>
+            <p class="page-subtitle">University Research Project — Deep Learning Image Classification</p>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-icon blue">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <div class="stat-info">
+                <span class="stat-value">5</span>
+                <span class="stat-label">Total Species</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon green">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M8 12h8M12 8v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </div>
+              <div class="stat-info">
+                <span class="stat-value">0</span>
+                <span class="stat-label">Dataset Images</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon purple">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2a4 4 0 014 4v1a4 4 0 01-8 0V6a4 4 0 014-4zM6 21v-2a4 4 0 014-4h4a4 4 0 014 4v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </div>
+              <div class="stat-info">
+                <span class="stat-value">3</span>
+                <span class="stat-label">Models</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon orange">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="M12 7v5l3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </div>
+              <div class="stat-info">
+                <span class="stat-value">Not trained</span>
+                <span class="stat-label">Model Status</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="content-grid two-col">
+            <div class="card">
+              <div class="card-header">
+                <h3>Species Distribution</h3>
+              </div>
+              <div class="card-body">
+                <canvas id="speciesChart" width="400" height="260"></canvas>
+                <p class="chart-note">No data collected yet</p>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h3>Project Workflow Status</h3>
+              </div>
+              <div class="card-body">
+                <ul class="workflow-list">
+                  <li class="wf-done"><span class="wf-icon">✓</span> Stage 1 — Project Setup</li>
+                  <li class="wf-done"><span class="wf-icon">✓</span> Stage 2 — Architecture</li>
+                  <li class="wf-done"><span class="wf-icon">✓</span> Stage 3A — Environment Scaffolding</li>
+                  <li class="wf-pending"><span class="wf-icon">○</span> Stage 3B — Package Installation (deferred)</li>
+                  <li class="wf-done"><span class="wf-icon">✓</span> Stage 4.1 — Dataset Audit</li>
+                  <li class="wf-done"><span class="wf-icon">✓</span> Stage 4.2 — Species & Class Mapping</li>
+                  <li class="wf-done"><span class="wf-icon">✓</span> Stage 4.3 — Collection Plan</li>
+                  <li class="wf-pending"><span class="wf-icon">○</span> Stage 4.4 — Data Collection (pending)</li>
+                  <li class="wf-pending"><span class="wf-icon">○</span> Stage 5 — Model Training (pending)</li>
+                  <li class="wf-pending"><span class="wf-icon">○</span> Stage 6 — Web App Integration (pending)</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Recent Predictions</h3>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>Image</th><th>Predicted Species</th><th>Model</th><th>Confidence</th><th>Time</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td><span class="img-placeholder">IMG_001.jpg</span></td><td>Anabas testudineus</td><td>YOLO26</td><td>94.2%</td><td>2 min ago</td></tr>
+                    <tr><td><span class="img-placeholder">IMG_002.jpg</span></td><td>Channa striata</td><td>MobileNetV2</td><td>91.7%</td><td>5 min ago</td></tr>
+                    <tr><td><span class="img-placeholder">IMG_003.jpg</span></td><td>Pangasianodon hypophthalmus</td><td>YOLOv8</td><td>88.5%</td><td>12 min ago</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="table-note">⚠ All records above are placeholder records — not real predictions.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== PAGE: FISH RECOGNITION ===== -->
+        <section class="page" id="page-recognition">
+          <div class="page-header">
+            <h1>Fish Recognition</h1>
+            <p class="page-subtitle">Upload an image to classify a Cambodian freshwater fish species</p>
+          </div>
+
+          <div class="content-grid two-col">
+            <div class="card">
+              <div class="card-header">
+                <h3>Image Upload</h3>
+              </div>
+              <div class="card-body">
+                <div class="upload-zone" id="uploadZone">
+                  <div class="upload-content" id="uploadContent">
+                    <svg width="48" height="48" viewBox="0 0 48 48" fill="none"><path d="M24 32V16M24 16l-6 6M24 16l6 6" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="6" y="6" width="36" height="36" rx="6" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="6 4"/></svg>
+                    <p class="upload-text">Drag & drop an image here</p>
+                    <p class="upload-hint">or click to browse (.jpg, .jpeg, .png)</p>
+                    <button class="btn btn-primary" id="browseBtn">Browse Image</button>
+                    <input type="file" id="fileInput" accept=".jpg,.jpeg,.png" hidden>
+                  </div>
+                  <div class="upload-preview" id="uploadPreview" hidden>
+                    <img id="previewImage" src="" alt="Preview">
+                    <button class="btn btn-ghost" id="clearImageBtn">Clear Image</button>
+                  </div>
+                </div>
+                <div class="validation-msg" id="validationMsg"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Model Selection & Prediction</h3>
+              </div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label for="modelSelect">Select Model</label>
+                  <select id="modelSelect" class="select-input">
+                    <option value="yolo26">YOLO26 Classification</option>
+                    <option value="yolov8">YOLOv8 Classification</option>
+                    <option value="mobilenetv2">MobileNetV2</option>
+                  </select>
+                </div>
+                <button class="btn btn-primary btn-full" id="predictBtn" disabled>Predict</button>
+
+                <div class="prediction-result" id="predictionResult" hidden>
+                  <div class="result-header">
+                    <span class="result-badge">PREVIEW RESULT</span>
+                  </div>
+                  <div class="result-body">
+                    <div class="result-row">
+                      <span class="result-label">Predicted Species</span>
+                      <span class="result-value" id="resultSpecies">—</span>
+                    </div>
+                    <div class="result-row">
+                      <span class="result-label">Scientific Name</span>
+                      <span class="result-value" id="resultScientific">—</span>
+                    </div>
+                    <div class="result-row">
+                      <span class="result-label">Class ID</span>
+                      <span class="result-value" id="resultClassId">—</span>
+                    </div>
+                    <div class="result-row">
+                      <span class="result-label">Confidence</span>
+                      <span class="result-value" id="resultConfidence">—</span>
+                    </div>
+                    <div class="result-row">
+                      <span class="result-label">Model Used</span>
+                      <span class="result-value" id="resultModel">—</span>
+                    </div>
+                  </div>
+                  <div class="result-note">
+                    <strong>⚠ Preview result.</strong> This is a deterministic classification preview for display purposes only. It is not a trained-model prediction and will never be saved as research data. Real predictions will be available after model training and backend integration.
+                  </div>
+                  <div class="xai-placeholder">
+                    <p>XAI (Grad-CAM / Saliency) placeholder — awaiting real model</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== PAGE: SPECIES LIBRARY ===== -->
+        <section class="page" id="page-species">
+          <div class="page-header">
+            <h1>Species Library</h1>
+            <p class="page-subtitle">Five approved Cambodian freshwater fish species</p>
+          </div>
+
+          <div class="search-bar">
+            <input type="text" id="speciesSearch" placeholder="Search by scientific name or class ID..." class="search-input">
+          </div>
+
+          <div class="species-grid" id="speciesGrid">
+            <!-- Populated by JS -->
+          </div>
+        </section>
+
+        <!-- ===== PAGE: DATASET MANAGEMENT ===== -->
+        <section class="page" id="page-dataset">
+          <div class="page-header">
+            <h1>Dataset Management</h1>
+            <p class="page-subtitle">Dataset status and split preview</p>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-info">
+                <span class="stat-value">0</span>
+                <span class="stat-label">Total Images</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-info">
+                <span class="stat-value">5</span>
+                <span class="stat-label">Species Folders</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-info">
+                <span class="stat-value">0</span>
+                <span class="stat-label">Duplicates Found</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-info">
+                <span class="stat-value">Pending</span>
+                <span class="stat-label">Metadata Status</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Species Folders</h3></div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table class="data-table" id="datasetTable">
+                  <thead>
+                    <tr><th>Class ID</th><th>Species</th><th>Folder</th><th>Images</th><th>Status</th></tr>
+                  </thead>
+                  <tbody id="datasetTableBody">
+                    <!-- Populated by JS -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Split Preview (70 / 15 / 15)</h3></div>
+            <div class="card-body">
+              <div class="split-preview">
+                <div class="split-bar">
+                  <div class="split-segment train" style="width:70%">Train 70%</div>
+                  <div class="split-segment val" style="width:15%">Val 15%</div>
+                  <div class="split-segment test" style="width:15%">Test 15%</div>
+                </div>
+              </div>
+              <p class="chart-note">Split will be performed after quality control and duplicate grouping. Test set will be frozen.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Duplicate Check Status</h3></div>
+            <div class="card-body">
+              <ul class="status-list">
+                <li><span class="status-icon pending">○</span> SHA-256 exact duplicate detection — Not started</li>
+                <li><span class="status-icon pending">○</span> Perceptual hash (pHash) near-duplicate check — Not started</li>
+                <li><span class="status-icon pending">○</span> Duplicate report generation — Not started</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== PAGE: MODEL COMPARISON ===== -->
+        <section class="page" id="page-models">
+          <div class="page-header">
+            <h1>Model Comparison</h1>
+            <p class="page-subtitle">Three classification models — training not started</p>
+          </div>
+
+          <div class="models-grid" id="modelsGrid">
+            <!-- Populated by JS -->
+          </div>
+        </section>
+
+        <!-- ===== PAGE: EVALUATION ===== -->
+        <section class="page" id="page-evaluation">
+          <div class="page-header">
+            <h1>Evaluation</h1>
+            <p class="page-subtitle">Awaiting real training results</p>
+          </div>
+
+          <div class="content-grid two-col">
+            <div class="card">
+              <div class="card-header"><h3>Confusion Matrix (Placeholder)</h3></div>
+              <div class="card-body">
+                <div class="placeholder-box">
+                  <svg width="120" height="120" viewBox="0 0 120 120" fill="none"><rect x="10" y="10" width="100" height="100" rx="4" stroke="#cbd5e1" stroke-width="2"/><line x1="10" y1="60" x2="110" y2="60" stroke="#cbd5e1" stroke-width="1"/><line x1="60" y1="10" x2="60" y2="110" stroke="#cbd5e1" stroke-width="1"/></svg>
+                  <p>Confusion matrix will appear here after model evaluation</p>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h3>Accuracy Comparison (Placeholder)</h3></div>
+              <div class="card-body">
+                <div class="placeholder-box">
+                  <svg width="120" height="120" viewBox="0 0 120 120" fill="none"><rect x="20" y="80" width="15" height="30" fill="#cbd5e1" rx="2"/><rect x="45" y="60" width="15" height="50" fill="#cbd5e1" rx="2"/><rect x="70" y="40" width="15" height="70" fill="#cbd5e1" rx="2"/><rect x="95" y="50" width="15" height="60" fill="#cbd5e1" rx="2"/></svg>
+                  <p>Model accuracy comparison will appear here after training</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="content-grid two-col">
+            <div class="card">
+              <div class="card-header"><h3>Precision / Recall / F1 (Placeholder)</h3></div>
+              <div class="card-body">
+                <div class="placeholder-box">
+                  <p>Awaiting real training results</p>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h3>Training & Validation Loss (Placeholder)</h3></div>
+              <div class="card-body">
+                <div class="placeholder-box">
+                  <p>Awaiting real training results</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== PAGE: PREDICTION HISTORY ===== -->
+        <section class="page" id="page-history">
+          <div class="page-header">
+            <h1>Prediction History</h1>
+            <p class="page-subtitle">Prediction records</p>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Prediction Records</h3></div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>ID</th><th>Image</th><th>Predicted Species</th><th>Scientific Name</th><th>Model</th><th>Confidence</th><th>Timestamp</th></tr>
+                  </thead>
+                  <tbody id="historyTableBody">
+                    <!-- Populated by JS -->
+                  </tbody>
+                </table>
+              </div>
+              <p class="table-note">⚠ All records above are placeholder records — not real predictions.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== PAGE: SETTINGS ===== -->
+        <section class="page" id="page-settings">
+          <div class="page-header">
+            <h1>Settings</h1>
+            <p class="page-subtitle">Project configuration and backend connection status</p>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Project Configuration</h3></div>
+            <div class="card-body">
+              <div class="config-grid">
+                <div class="config-item"><span class="config-key">Project Name</span><span class="config-val">Cambodian Freshwater Fish Recognition System</span></div>
+                <div class="config-item"><span class="config-key">Number of Classes</span><span class="config-val">5</span></div>
+                <div class="config-item"><span class="config-key">Default Model</span><span class="config-val">MobileNetV2</span></div>
+                <div class="config-item"><span class="config-key">Image Size</span><span class="config-val">224 × 224</span></div>
+                <div class="config-item"><span class="config-key">Batch Size</span><span class="config-val">16</span></div>
+                <div class="config-item"><span class="config-key">Split Ratio</span><span class="config-val">70 / 15 / 15</span></div>
+                <div class="config-item"><span class="config-key">Max Upload Size</span><span class="config-val">10 MB</span></div>
+                <div class="config-item"><span class="config-key">Global Seed</span><span class="config-val">42</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Backend Connection</h3></div>
+            <div class="card-body">
+              <div class="connection-status">
+                <span class="status-dot offline"></span>
+                <span>Backend: Not connected</span>
+              </div>
+              <p class="chart-note">Backend (FastAPI) will be integrated in a future step.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Language</h3></div>
+            <div class="card-body">
+              <div class="form-group">
+                <label for="langSelect">Interface Language</label>
+                <select id="langSelect" class="select-input">
+                  <option value="en">English</option>
+                  <option value="km">ខ្មែរ (Khmer)</option>
+                </select>
+              </div>
+              <p class="chart-note">Language switching will be fully implemented with i18n files in a future step.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
