@@ -1,0 +1,22 @@
+{
+  "model_id": "yolov8",
+  "class_names": [
+    "anabas_testudineus",
+    "barbonymus_gonionotus",
+    "channa_micropeltes",
+    "channa_striata",
+    "pangasianodon_hypophthalmus"
+  ],
+  "class_to_idx": {
+    "anabas_testudineus": 0,
+    "barbonymus_gonionotus": 1,
+    "channa_micropeltes": 2,
+    "channa_striata": 3,
+    "pangasianodon_hypophthalmus": 4
+  },
+  "num_classes": 5,
+  "seed": 42,
+  "image_size": 160,
+  "split_manifest_sha256": "88c2770890c00582eb3ddeaedec97b2fca98924ddc2a8f05cdb01cb669462d3f",
+  "checkpoint": "D:\\AI ( Machine Learning )\\Cambodian Freshwater Fish Species Recognition\\models\\yolov8\\best.pt"
+}

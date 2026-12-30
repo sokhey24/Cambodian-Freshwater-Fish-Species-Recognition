@@ -22,6 +22,8 @@ MANIFEST
 # --- Virtual environments ---
 venv/
 .venv/
+.venv_training/
+.venv*/
 env/
 ENV/
 .env
@@ -68,6 +70,11 @@ storage/uploads/**/*
 database/*.xlsx
 database/backups/*.xlsx
 
+# --- Storage Excel (Stage 2 layout) ---
+storage/excel/*.xlsx
+storage/excel/backups/
+storage/excel/backups/*.xlsx
+
 # --- Logs ---
 *.log
 logs/
@@ -83,3 +90,17 @@ desktop.ini
 # - dataset/metadata/*.json         (class map, manifest, duplicate report)
 # - training logs & configs
 # These are NOT ignored so they can be included as research evidence.
+# Google Cloud Service Account Credentials
+credentials/
+credentials/*.json
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python virtual environments
+.venv/
+.venv_training/
+__pycache__/
+*.pyc

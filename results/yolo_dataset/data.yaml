@@ -1,0 +1,6 @@
+path: D:\AI ( Machine Learning )\Cambodian Freshwater Fish Species Recognition\results\yolo_dataset
+train: train
+val: val
+test: test
+nc: 5
+names: ["anabas_testudineus", "barbonymus_gonionotus", "channa_micropeltes", "channa_striata", "pangasianodon_hypophthalmus"]

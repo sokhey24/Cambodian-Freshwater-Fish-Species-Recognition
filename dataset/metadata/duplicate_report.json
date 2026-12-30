@@ -1,0 +1,48 @@
+{
+  "generated_by": "training/validate_and_dedup.py",
+  "total_images": 60,
+  "unique_images": 54,
+  "duplicate_images": 6,
+  "exact_duplicates": 3,
+  "near_duplicates": 2,
+  "phash_distance_threshold": 4,
+  "duplicate_groups": [
+    {
+      "kind": "sha256",
+      "ids": [
+        "anabas_testudineus_00001",
+        "anabas_testudineus_00012"
+      ]
+    },
+    {
+      "kind": "sha256",
+      "ids": [
+        "anabas_testudineus_00009",
+        "anabas_testudineus_00011",
+        "anabas_testudineus_00013"
+      ]
+    },
+    {
+      "kind": "phash",
+      "ids": [
+        "barbonymus_gonionotus_00001",
+        "barbonymus_gonionotus_00010"
+      ]
+    },
+    {
+      "kind": "sha256",
+      "ids": [
+        "channa_micropeltes_00006",
+        "channa_micropeltes_00012"
+      ]
+    },
+    {
+      "kind": "phash",
+      "ids": [
+        "channa_striata_00001",
+        "channa_striata_00008"
+      ]
+    }
+  ],
+  "recommendation": "Remove or manually verify duplicate images before splitting (training/split_dataset.py keeps duplicate groups together)."
+}

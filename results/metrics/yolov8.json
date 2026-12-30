@@ -1,0 +1,97 @@
+{
+  "model_id": "yolov8",
+  "test_split": "test",
+  "test_split_sha256": "88c2770890c00582eb3ddeaedec97b2fca98924ddc2a8f05cdb01cb669462d3f",
+  "test_samples": 10,
+  "image_size": 160,
+  "metric_average": "macro",
+  "accuracy": 0.1,
+  "precision": 0.02857142857142857,
+  "recall": 0.1,
+  "f1_score": 0.04444444444444444,
+  "inference_latency_ms_per_image": 48.1925100000808,
+  "inference_latency_p95_ms_per_image": 87.98300499474861,
+  "latency_scope": "Per-image end-to-end: image read/preprocessing plus model inference; YOLO also includes its postprocessing.",
+  "per_class_report": {
+    "anabas_testudineus": {
+      "precision": 0.14285714285714285,
+      "recall": 0.5,
+      "f1-score": 0.2222222222222222,
+      "support": 2.0
+    },
+    "barbonymus_gonionotus": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 2.0
+    },
+    "channa_micropeltes": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 2.0
+    },
+    "channa_striata": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 2.0
+    },
+    "pangasianodon_hypophthalmus": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 2.0
+    },
+    "accuracy": 0.1,
+    "macro avg": {
+      "precision": 0.02857142857142857,
+      "recall": 0.1,
+      "f1-score": 0.04444444444444444,
+      "support": 10.0
+    },
+    "weighted avg": {
+      "precision": 0.02857142857142857,
+      "recall": 0.1,
+      "f1-score": 0.04444444444444444,
+      "support": 10.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      1,
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      1,
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      2,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      1,
+      0,
+      0
+    ],
+    [
+      2,
+      0,
+      0,
+      0,
+      0
+    ]
+  ]
+}

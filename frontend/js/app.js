@@ -1,437 +1,913 @@
-// ---------- Prediction Service ----------
-// This module isolates prediction logic so it can be replaced
-// by real FastAPI backend calls in a future step.
-// Deterministic preview: derives species and confidence from the image bytes
-// so the same uploaded image always produces the same preview result.
-// This is a preview function only — never a trained-model prediction.
-function hashImageData(dataUrl) {
-  let hash = 0;
-  for (let i = 0; i < dataUrl.length; i++) {
-    const char = dataUrl.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash = hash & hash;
-  }
-  return Math.abs(hash);
-}
+(() => {
+  "use strict";
 
-const PredictionService = {
-  /**
-   * Generate a deterministic preview result for the given image and model.
-   * @param {string} imageDataUrl - base64 data URL of the uploaded image
-   * @param {string} modelId - selected model id
-   * @returns {object} preview result
-   */
-  predict(imageDataUrl, modelId) {
-    const modelNames = {
-      yolo26: "YOLO26 Classification",
-      yolov8: "YOLOv8 Classification",
-      mobilenetv2: "MobileNetV2"
-    };
-    const hash = hashImageData(imageDataUrl);
-    const speciesIndex = hash % SPECIES.length;
-    const species = SPECIES[speciesIndex];
-    const confidence = ((70 + (hash % 25)) + "." + ((hash * 7) % 10)) + "%";
-    return {
-      species: species.scientific,
-      scientific: species.scientific,
-      classId: species.id,
-      confidence: confidence,
-      model: modelNames[modelId] || "Unknown"
-    };
-  }
-};
-
-// ---------- Sample Prediction History ----------
-const SAMPLE_HISTORY = [
-  { id: "P001", image: "IMG_001.jpg", species: "Anabas testudineus", scientific: "Anabas testudineus", model: "YOLO26", confidence: "94.2%", time: "2025-01-15 10:32" },
-  { id: "P002", image: "IMG_002.jpg", species: "Channa striata", scientific: "Channa striata", model: "MobileNetV2", confidence: "91.7%", time: "2025-01-15 10:28" },
-  { id: "P003", image: "IMG_003.jpg", species: "Pangasianodon hypophthalmus", scientific: "Pangasianodon hypophthalmus", model: "YOLOv8", confidence: "88.5%", time: "2025-01-15 10:15" },
-  { id: "P004", image: "IMG_004.jpg", species: "Channa micropeltes", scientific: "Channa micropeltes", model: "YOLO26", confidence: "86.3%", time: "2025-01-14 16:45" },
-  { id: "P005", image: "IMG_005.jpg", species: "Barbonymus gonionotus", scientific: "Barbonymus gonionotus", model: "MobileNetV2", confidence: "90.1%", time: "2025-01-14 14:20" }
-];
-
-// ---------- State ----------
-let currentPage = "dashboard";
-let selectedModel = "yolo26";
-let uploadedImage = null;
-
-// ---------- DOM Ready ----------
-document.addEventListener("DOMContentLoaded", () => {
-  initNavigation();
-  initSidebar();
-  initUpload();
-  initModelSelect();
-  initPredict();
-  initSpeciesSearch();
-  renderSpeciesGrid();
-  renderDatasetTable();
-  renderModelsGrid();
-  renderHistoryTable();
-  renderSpeciesChart();
-});
-
-// ---------- Navigation ----------
-function initNavigation() {
-  const navItems = document.querySelectorAll(".nav-item");
-  navItems.forEach(item => {
-    item.addEventListener("click", (e) => {
-      e.preventDefault();
-      const page = item.getAttribute("data-page");
-      navigateTo(page);
-    });
-  });
-
-  window.addEventListener("hashchange", () => {
-    const hash = window.location.hash.replace("#", "") || "dashboard";
-    navigateTo(hash);
-  });
-
-  const initial = window.location.hash.replace("#", "") || "dashboard";
-  navigateTo(initial);
-}
-
-function navigateTo(page) {
-  const validPages = ["dashboard", "recognition", "species", "dataset", "models", "evaluation", "history", "settings"];
-  if (!validPages.includes(page)) page = "dashboard";
-
-  currentPage = page;
-
-  document.querySelectorAll(".nav-item").forEach(item => {
-    item.classList.toggle("active", item.getAttribute("data-page") === page);
-  });
-
-  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
-  const target = document.getElementById("page-" + page);
-  if (target) target.classList.add("active");
-
-  const titles = {
-    dashboard: "Dashboard",
-    recognition: "Fish Recognition",
-    species: "Species Library",
-    dataset: "Dataset Management",
-    models: "Model Comparison",
-    evaluation: "Evaluation",
-    history: "Prediction History",
-    settings: "Settings"
+  const pageTitleKeys = {
+    home: "nav.home",
+    recognition: "nav.recognition",
+    species: "nav.species",
+    models: "nav.models",
+    dashboard: "nav.dashboard",
+    studio: "nav.studio"
   };
-  const titleEl = document.getElementById("pageTitle");
-  if (titleEl) titleEl.textContent = titles[page] || "Dashboard";
+  const modelNameKeys = {
+    mobilenetv2: "models.modelMobileNet",
+    yolov8: "models.modelYoloV8",
+    yolo26: "models.modelYolo26"
+  };
+  const modelStatusKeys = {
+    loaded: "models.statusLoaded",
+    available: "models.statusAvailable",
+    not_trained: "models.statusNotTrained",
+    error: "models.statusError"
+  };
+  const state = {
+    page: "home",
+    species: null,
+    speciesError: false,
+    selectedSpecies: null,
+    models: null,
+    modelsError: false,
+    comparison: null,
+    comparisonError: false,
+    dashboard: null,
+    dashboardError: false,
+    health: null,
+    healthChecked: false,
+    selectedFile: null,
+    previewUrl: null,
+    selectedModel: "",
+    prediction: null,
+    predicting: false,
+    search: "",
+    messages: {},
+    toast: null,
+    toastTimer: null
+  };
 
-  closeSidebar();
-
-  if (window.location.hash !== "#" + page) {
-    history.replaceState(null, null, "#" + page);
+  function element(id) {
+    return document.getElementById(id);
   }
-}
 
-// ---------- Sidebar ----------
-function initSidebar() {
-  const toggle = document.getElementById("sidebarToggle");
-  const mobileBtn = document.getElementById("mobileMenuBtn");
-  const sidebar = document.getElementById("sidebar");
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
 
-  if (toggle) {
-    toggle.addEventListener("click", () => {
-      sidebar.classList.toggle("open");
-      toggleOverlay(sidebar.classList.contains("open"));
+  function t(key, values) {
+    return window.FishI18n.t(key, values);
+  }
+
+  function modelName(modelId) {
+    return t(modelNameKeys[modelId] || "common.notAvailable");
+  }
+
+  function initialize() {
+    bindNavigation();
+    bindSidebar();
+    bindUpload();
+    bindPrediction();
+    bindSearch();
+    bindRefresh();
+    bindLanguageSelector();
+    bindSpeciesDetails();
+    document.addEventListener("fishai:languagechange", renderLocalizedState);
+    state.page = pageFromHash();
+    showPage(state.page, false);
+    renderAll();
+    refreshData();
+    window.FishTraining.initialize();
+  }
+
+  function pageFromHash() {
+    const candidate = window.location.hash.slice(1);
+    return Object.prototype.hasOwnProperty.call(pageTitleKeys, candidate)
+      ? candidate
+      : "home";
+  }
+
+  function bindNavigation() {
+    document.querySelectorAll(".nav-item").forEach(link => {
+      link.addEventListener("click", closeSidebar);
+    });
+    document.querySelectorAll("[href^='#']").forEach(link => {
+      link.addEventListener("click", event => {
+        const page = link.getAttribute("href").slice(1);
+        if (Object.prototype.hasOwnProperty.call(pageTitleKeys, page)) {
+          event.preventDefault();
+          navigateTo(page);
+        }
+      });
+    });
+    window.addEventListener("hashchange", () => {
+      showPage(pageFromHash(), false);
     });
   }
-  if (mobileBtn) {
-    mobileBtn.addEventListener("click", () => {
-      sidebar.classList.add("open");
-      toggleOverlay(true);
+
+  function navigateTo(page) {
+    if (!Object.prototype.hasOwnProperty.call(pageTitleKeys, page)) return;
+    if (window.location.hash !== `#${page}`) {
+      window.location.hash = page;
+    } else {
+      showPage(page, false);
+    }
+  }
+
+  function showPage(page, updateHash) {
+    if (state.page !== page) closeSpeciesDialog();
+    state.page = page;
+    document.querySelectorAll(".page").forEach(section => {
+      const active = section.id === `page-${page}`;
+      section.hidden = !active;
+      section.classList.toggle("active", active);
     });
+    document.querySelectorAll(".nav-item").forEach(link => {
+      const active = link.dataset.page === page;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+    const title = element("pageTitle");
+    if (title) title.textContent = t(pageTitleKeys[page] || "nav.home");
+    closeSidebar();
+    if (updateHash && window.location.hash !== `#${page}`) {
+      window.history.replaceState(null, "", `#${page}`);
+    }
   }
-}
 
-function toggleOverlay(show) {
-  let overlay = document.querySelector(".sidebar-overlay");
-  if (!overlay) {
-    overlay = document.createElement("div");
-    overlay.className = "sidebar-overlay";
-    document.body.appendChild(overlay);
-    overlay.addEventListener("click", closeSidebar);
-  }
-  overlay.classList.toggle("active", show);
-}
-
-function closeSidebar() {
-  const sidebar = document.getElementById("sidebar");
-  if (sidebar) sidebar.classList.remove("open");
-  const overlay = document.querySelector(".sidebar-overlay");
-  if (overlay) overlay.classList.remove("active");
-}
-
-// ---------- Upload ----------
-function initUpload() {
-  const zone = document.getElementById("uploadZone");
-  const fileInput = document.getElementById("fileInput");
-  const browseBtn = document.getElementById("browseBtn");
-  const clearBtn = document.getElementById("clearImageBtn");
-
-  if (browseBtn) {
-    browseBtn.addEventListener("click", () => fileInput.click());
-  }
-  if (zone) {
-    zone.addEventListener("click", (e) => {
-      if (e.target === zone || e.target.closest(".upload-content")) {
-        fileInput.click();
+  function bindSidebar() {
+    const sidebar = element("sidebar");
+    const overlay = element("sidebarOverlay");
+    const openButton = element("mobileMenuBtn");
+    const closeButton = element("sidebarToggle");
+    const setOpen = open => {
+      if (sidebar) sidebar.classList.toggle("open", open);
+      if (overlay) {
+        overlay.hidden = !open;
+        overlay.classList.toggle("active", open);
+      }
+      if (openButton) openButton.setAttribute("aria-expanded", String(open));
+    };
+    if (openButton) openButton.addEventListener("click", () => setOpen(true));
+    if (closeButton) closeButton.addEventListener("click", () => setOpen(false));
+    if (overlay) overlay.addEventListener("click", () => setOpen(false));
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        closeSpeciesDialog();
       }
     });
-    zone.addEventListener("dragover", (e) => {
-      e.preventDefault();
+  }
+
+  function closeSidebar() {
+    const sidebar = element("sidebar");
+    const overlay = element("sidebarOverlay");
+    const openButton = element("mobileMenuBtn");
+    if (sidebar) sidebar.classList.remove("open");
+    if (overlay) {
+      overlay.hidden = true;
+      overlay.classList.remove("active");
+    }
+    if (openButton) openButton.setAttribute("aria-expanded", "false");
+  }
+
+  function bindUpload() {
+    const zone = element("uploadZone");
+    const input = element("fileInput");
+    const browse = element("browseButton");
+    const clear = element("clearImageButton");
+    if (!zone || !input) return;
+
+    zone.addEventListener("click", event => {
+      if (event.target.closest("button")) return;
+      input.click();
+    });
+    zone.addEventListener("keydown", event => {
+      if (event.target !== zone || (event.key !== "Enter" && event.key !== " ")) return;
+      event.preventDefault();
+      input.click();
+    });
+    zone.setAttribute("role", "button");
+    zone.setAttribute("tabindex", "0");
+    if (browse) browse.addEventListener("click", () => input.click());
+    input.addEventListener("change", () => {
+      if (input.files && input.files[0]) handleFile(input.files[0]);
+    });
+    if (clear) clear.addEventListener("click", clearSelectedFile);
+    zone.addEventListener("dragover", event => {
+      event.preventDefault();
       zone.classList.add("dragover");
     });
-    zone.addEventListener("dragleave", () => {
+    zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+    zone.addEventListener("drop", event => {
+      event.preventDefault();
       zone.classList.remove("dragover");
-    });
-    zone.addEventListener("drop", (e) => {
-      e.preventDefault();
-      zone.classList.remove("dragover");
-      const files = e.dataTransfer.files;
-      if (files.length > 0) handleFile(files[0]);
+      if (event.dataTransfer?.files?.[0]) handleFile(event.dataTransfer.files[0]);
     });
   }
-  if (fileInput) {
-    fileInput.addEventListener("change", () => {
-      if (fileInput.files.length > 0) handleFile(fileInput.files[0]);
-    });
+
+  function handleFile(file) {
+    const validExtension = /\.(jpe?g|png)$/i.test(file.name);
+    const validMime = ["image/jpeg", "image/jpg", "image/png"].includes(file.type);
+    if (!(validExtension && (!file.type || validMime))) {
+      setMessage("recognitionMessage", "recognition.invalidFile", "error");
+      showToast("error", "recognition.invalidFile");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setMessage("recognitionMessage", "recognition.fileTooLarge", "error");
+      showToast("error", "recognition.fileTooLarge");
+      return;
+    }
+
+    releasePreviewUrl();
+    state.selectedFile = file;
+    state.previewUrl = URL.createObjectURL(file);
+    state.prediction = null;
+    const preview = element("previewImage");
+    if (preview) preview.src = state.previewUrl;
+    const filename = element("selectedFileName");
+    if (filename) filename.textContent = file.name;
+    const uploadContent = element("uploadContent");
+    const uploadPreview = element("uploadPreview");
+    if (uploadContent) uploadContent.hidden = true;
+    if (uploadPreview) uploadPreview.hidden = false;
+    const result = element("predictionResult");
+    if (result) result.hidden = true;
+    setMessage("recognitionMessage", "recognition.imageSelected", "success");
+    updatePredictControls();
   }
-  if (clearBtn) {
-    clearBtn.addEventListener("click", clearImage);
+
+  function clearSelectedFile() {
+    releasePreviewUrl();
+    state.selectedFile = null;
+    state.prediction = null;
+    const input = element("fileInput");
+    if (input) input.value = "";
+    const preview = element("previewImage");
+    if (preview) preview.removeAttribute("src");
+    const filename = element("selectedFileName");
+    if (filename) filename.textContent = "";
+    const uploadContent = element("uploadContent");
+    const uploadPreview = element("uploadPreview");
+    if (uploadContent) uploadContent.hidden = false;
+    if (uploadPreview) uploadPreview.hidden = true;
+    const result = element("predictionResult");
+    if (result) result.hidden = true;
+    clearMessage("recognitionMessage");
+    updatePredictControls();
   }
-}
 
-function handleFile(file) {
-  const validTypes = ["image/jpeg", "image/png", "image/jpg"];
-  const maxSize = 10 * 1024 * 1024;
-
-  if (!validTypes.includes(file.type) && !file.name.match(/\.(jpg|jpeg|png)$/i)) {
-    showValidation("Invalid file type. Please upload .jpg, .jpeg, or .png", "error");
-    return;
-  }
-  if (file.size > maxSize) {
-    showValidation("File too large. Maximum size is 10 MB.", "error");
-    return;
+  function releasePreviewUrl() {
+    if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+    state.previewUrl = null;
   }
 
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    uploadedImage = e.target.result;
-    const preview = document.getElementById("uploadPreview");
-    const content = document.getElementById("uploadContent");
-    const img = document.getElementById("previewImage");
-    img.src = uploadedImage;
-    content.hidden = true;
-    preview.hidden = false;
-    const predictBtn = document.getElementById("predictBtn");
-    if (predictBtn) predictBtn.disabled = false;
-    showValidation("Image loaded successfully.", "success");
-  };
-  reader.readAsDataURL(file);
-}
-
-function clearImage() {
-  uploadedImage = null;
-  const preview = document.getElementById("uploadPreview");
-  const content = document.getElementById("uploadContent");
-  const img = document.getElementById("previewImage");
-  const fileInput = document.getElementById("fileInput");
-  if (preview) preview.hidden = true;
-  if (content) content.hidden = false;
-  if (img) img.src = "";
-  if (fileInput) fileInput.value = "";
-  const predictBtn = document.getElementById("predictBtn");
-  if (predictBtn) predictBtn.disabled = true;
-  const result = document.getElementById("predictionResult");
-  if (result) result.hidden = true;
-  showValidation("", "");
-}
-
-function showValidation(msg, type) {
-  const el = document.getElementById("validationMsg");
-  if (!el) return;
-  el.textContent = msg;
-  el.className = "validation-msg" + (type ? " " + type : "");
-}
-
-// ---------- Model Select ----------
-function initModelSelect() {
-  const select = document.getElementById("modelSelect");
-  if (select) {
-    select.addEventListener("change", () => {
-      selectedModel = select.value;
-    });
+  function bindPrediction() {
+    const button = element("predictButton");
+    const modelSelect = element("modelSelect");
+    if (button) button.addEventListener("click", runPrediction);
+    if (modelSelect) {
+      modelSelect.addEventListener("change", () => {
+        state.selectedModel = modelSelect.value;
+        state.prediction = null;
+        const result = element("predictionResult");
+        if (result) result.hidden = true;
+        updatePredictControls();
+      });
+    }
   }
-}
 
-// ---------- Predict ----------
-function initPredict() {
-  const btn = document.getElementById("predictBtn");
-  if (btn) {
-    btn.addEventListener("click", runPrediction);
+  async function runPrediction() {
+    if (!state.selectedFile) {
+      setMessage("recognitionMessage", "recognition.invalidFile", "error");
+      return;
+    }
+    if (!state.selectedModel || state.predicting) return;
+
+    state.predicting = true;
+    state.prediction = null;
+    clearMessage("recognitionMessage");
+    updatePredictControls();
+    try {
+      const topK = Number(element("topKSelect")?.value || 5);
+      state.prediction = await window.FishAPI.predict(
+        state.selectedFile,
+        state.selectedModel,
+        topK
+      );
+      renderPrediction();
+      if (state.prediction.sheets_logging === "partial" ||
+          state.prediction.sheets_logging === "failed") {
+        showToast("error", "recognition.loggingPartial");
+      } else {
+        showToast("success", "recognition.predictionSucceeded");
+      }
+    } catch (error) {
+      const messageKey = predictionErrorKey(error);
+      setMessage("recognitionMessage", messageKey, "error");
+      showToast("error", messageKey);
+    } finally {
+      state.predicting = false;
+      updatePredictControls();
+    }
   }
-}
 
-function runPrediction() {
-  if (!uploadedImage) return;
+  function predictionErrorKey(error) {
+    if (error?.status === 503) return "recognition.modelUnavailable";
+    if (error?.status === 413) return "recognition.fileTooLargeServer";
+    if (error?.status === 400) return "recognition.badRequest";
+    if (error?.status === 422) return "recognition.invalidRequest";
+    if (!error?.status || error.status >= 500) {
+      return error?.status === 0 ? "recognition.offline" : "recognition.serverFailure";
+    }
+    return "recognition.unexpectedError";
+  }
 
-  const result = PredictionService.predict(uploadedImage, selectedModel);
+  function updatePredictControls() {
+    const button = element("predictButton");
+    const spinner = element("predictSpinner");
+    const text = element("predictButtonText");
+    const loading = element("predictionLoading");
+    if (button) {
+      button.disabled = state.predicting || !state.selectedFile || !state.selectedModel;
+      button.setAttribute("aria-busy", String(state.predicting));
+    }
+    if (spinner) spinner.hidden = !state.predicting;
+    if (text) text.textContent = t("recognition.predict");
+    if (loading) loading.hidden = !state.predicting;
+  }
 
-  document.getElementById("resultSpecies").textContent = result.species;
-  document.getElementById("resultScientific").textContent = result.scientific;
-  document.getElementById("resultClassId").textContent = result.classId;
-  document.getElementById("resultConfidence").textContent = result.confidence;
-  document.getElementById("resultModel").textContent = result.model;
+  function renderPrediction() {
+    const result = element("predictionResult");
+    const prediction = state.prediction;
+    if (!result || !prediction || !Array.isArray(prediction.predictions)) {
+      if (result) result.hidden = true;
+      return;
+    }
+    result.hidden = false;
+    const first = prediction.predictions[0];
+    const matchingSpecies = Array.isArray(state.species)
+      ? state.species.find(species => String(species.class_id) === String(first?.class_id))
+      : null;
+    const predictionKhmerName = typeof first?.khmer_name === "string"
+      ? first.khmer_name.trim()
+      : "";
+    const fallbackKhmerName = typeof matchingSpecies?.khmer_name === "string"
+      ? matchingSpecies.khmer_name.trim()
+      : "";
+    element("resultKhmerName").textContent =
+      predictionKhmerName || fallbackKhmerName || t("common.notAvailable");
+    element("resultScientific").textContent = first?.scientific_name || t("common.notAvailable");
+    element("resultClassName").textContent = first?.class_name || "";
+    element("resultModel").textContent = modelName(prediction.model_id);
+    const confidenceList = element("confidenceList");
+    if (confidenceList) {
+      confidenceList.innerHTML = prediction.predictions.map((item, index) => {
+        const percent = toPercent(item.confidence);
+        const scientificName = item.scientific_name || item.class_name || "";
+        const label = item.khmer_name
+          ? `${index + 1}. ${item.khmer_name} — ${scientificName}`
+          : `${index + 1}. ${scientificName}`;
+        return `
+          <div class="confidence-item">
+            <div class="confidence-heading">
+              <span class="confidence-name">${escapeHtml(label)}</span>
+              <span class="confidence-value">${percent.toFixed(1)}%</span>
+            </div>
+            <div class="confidence-track" role="progressbar"
+              aria-label="${escapeHtml(t("recognition.confidence"))}: ${escapeHtml(label)}"
+              aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
+              <span class="confidence-fill" style="width:${percent}%"></span>
+            </div>
+          </div>`;
+      }).join("");
+    }
+  }
 
-  const resultPanel = document.getElementById("predictionResult");
-  if (resultPanel) resultPanel.hidden = false;
-}
+  function toPercent(value) {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) return 0;
+    return Math.max(0, Math.min(100, numeric * 100));
+  }
 
-// ---------- Species Search ----------
-function initSpeciesSearch() {
-  const search = document.getElementById("speciesSearch");
-  if (search) {
+  function bindSearch() {
+    const search = element("speciesSearch");
+    if (!search) return;
     search.addEventListener("input", () => {
-      renderSpeciesGrid(search.value.toLowerCase().trim());
+      state.search = search.value.trim().toLocaleLowerCase();
+      renderSpecies();
     });
   }
-}
 
-// ---------- Render Species Grid ----------
-function renderSpeciesGrid(filter = "") {
-  const grid = document.getElementById("speciesGrid");
-  if (!grid) return;
-
-  const filtered = SPECIES.filter(s =>
-    s.scientific.toLowerCase().includes(filter) ||
-    s.name.toLowerCase().includes(filter) ||
-    String(s.id).includes(filter)
-  );
-
-  grid.innerHTML = filtered.map(s => `
-    <div class="species-card">
-      <div class="species-img-placeholder">
-        <span>Image placeholder — not yet collected</span>
-      </div>
-      <div class="species-info">
-        <div class="species-name">${s.scientific}</div>
-        <div class="species-id">Class ID: ${s.id} | Folder: ${s.folder}</div>
-        <div class="species-meta">
-          <span><strong>Order / Family:</strong> ${s.taxonomy}</span>
-          <span><strong>Khmer Name:</strong> <span class="khmer-unverified">មិនទាន់មានការផ្ទែផ្ទាត់ (unverified)</span></span>
-          <span><strong>Status:</strong> Pending data collection</span>
-        </div>
-      </div>
-    </div>
-  `).join("");
-
-  if (filtered.length === 0) {
-    grid.innerHTML = '<p style="color:var(--text-muted);grid-column:1/-1;text-align:center;padding:40px;">No species match your search.</p>';
+  function bindRefresh() {
+    const button = element("refreshButton");
+    if (button) button.addEventListener("click", refreshData);
   }
-}
 
-// ---------- Render Dataset Table ----------
-function renderDatasetTable() {
-  const tbody = document.getElementById("datasetTableBody");
-  if (!tbody) return;
-  tbody.innerHTML = SPECIES.map(s => `
-    <tr>
-      <td>${s.id}</td>
-      <td><em>${s.scientific}</em></td>
-      <td><code>${s.folder}</code></td>
-      <td>0</td>
-      <td><span class="model-status-badge">Pending</span></td>
-    </tr>
-  `).join("");
-}
+  function bindLanguageSelector() {
+    const selector = element("languageSelect");
+    if (selector) {
+      selector.addEventListener("change", () => {
+        window.FishI18n.setLanguage(selector.value);
+      });
+    }
+  }
 
-// ---------- Render Models Grid ----------
-function renderModelsGrid() {
-  const grid = document.getElementById("modelsGrid");
-  if (!grid) return;
-  grid.innerHTML = MODELS.map(m => `
-    <div class="model-card">
-      <h3>${m.name}</h3>
-      <span class="model-status-badge">${m.status}</span>
-      <div class="model-metrics">
-        <div class="metric-row"><span class="metric-label">Training Status</span><span class="metric-value na">${m.status}</span></div>
-        <div class="metric-row"><span class="metric-label">Evaluation</span><span class="metric-value na">Not available</span></div>
-        <div class="metric-row"><span class="metric-label">Accuracy</span><span class="metric-value na">${m.accuracy}</span></div>
-        <div class="metric-row"><span class="metric-label">Precision</span><span class="metric-value na">${m.precision}</span></div>
-        <div class="metric-row"><span class="metric-label">Recall</span><span class="metric-value na">${m.recall}</span></div>
-        <div class="metric-row"><span class="metric-label">F1-Score</span><span class="metric-value na">${m.f1}</span></div>
-      </div>
-    </div>
-  `).join("");
-}
+  function bindSpeciesDetails() {
+    const grid = element("speciesGrid");
+    if (grid) {
+      grid.addEventListener("click", event => {
+        const uploadButton = event.target.closest("[data-upload-species-image]");
+        if (uploadButton) {
+          const input = element(
+            `speciesImageInput-${uploadButton.dataset.uploadSpeciesImage}`
+          );
+          if (input) input.click();
+          return;
+        }
+        const button = event.target.closest("[data-species-id]");
+        if (button) loadSpeciesDetails(button.dataset.speciesId);
+      });
+      grid.addEventListener("change", async event => {
+        const input = event.target.closest("[data-species-image-input]");
+        const image = input?.files?.[0];
+        if (!input || !image) return;
 
-// ---------- Render History Table ----------
-function renderHistoryTable() {
-  const tbody = document.getElementById("historyTableBody");
-  if (!tbody) return;
-  tbody.innerHTML = SAMPLE_HISTORY.map(h => `
-    <tr>
-      <td>${h.id}</td>
-      <td><span class="img-placeholder">${h.image}</span></td>
-      <td>${h.species}</td>
-      <td><em>${h.scientific}</em></td>
-      <td>${h.model}</td>
-      <td>${h.confidence}</td>
-      <td>${h.time}</td>
-    </tr>
-  `).join("");
-}
+        const speciesId = input.dataset.speciesImageInput;
+        try {
+          const saved = await window.FishAPI.uploadSpeciesImage(speciesId, image);
+          state.species = (state.species || []).map(species =>
+            String(species.class_id) === speciesId
+              ? { ...species, image_url: saved.image_url }
+              : species
+          );
+          renderSpecies();
+          showToast("success", "species.imageUploadSucceeded");
+        } catch {
+          showToast("error", "species.imageUploadFailed");
+        } finally {
+          input.value = "";
+        }
+      });
+    }
+    const closeButton = element("closeSpeciesDialog");
+    if (closeButton) closeButton.addEventListener("click", closeSpeciesDialog);
+    const dialog = element("speciesDialog");
+    if (dialog) {
+      dialog.addEventListener("click", event => {
+        if (event.target === dialog) closeSpeciesDialog();
+      });
+    }
+  }
 
-// ---------- Species Chart (Canvas) ----------
-function renderSpeciesChart() {
-  const canvas = document.getElementById("speciesChart");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  const w = canvas.width;
-  const h = canvas.height;
+  async function loadSpeciesDetails(speciesId) {
+    try {
+      state.selectedSpecies = await window.FishAPI.getSpeciesDetail(speciesId);
+      renderSpeciesDetails();
+      const dialog = element("speciesDialog");
+      if (dialog && !dialog.open) dialog.showModal();
+    } catch {
+      showToast("error", "species.detailUnavailable");
+    }
+  }
 
-  const labels = SPECIES.map(s => s.scientific.split(" ")[1] || s.scientific);
-  const values = [0, 0, 0, 0, 0];
-  const colors = ["#2563eb", "#7c3aed", "#16a34a", "#ea580c", "#0891b2"];
+  function closeSpeciesDialog() {
+    const dialog = element("speciesDialog");
+    if (dialog?.open) dialog.close();
+  }
 
-  ctx.clearRect(0, 0, w, h);
+  async function refreshData() {
+    const button = element("refreshButton");
+    if (button) button.disabled = true;
+    const requests = [
+      ["health", window.FishAPI.getHealth],
+      ["species", window.FishAPI.getSpecies],
+      ["models", window.FishAPI.getModels],
+      ["comparison", window.FishAPI.getModelComparison],
+      ["dashboard", window.FishAPI.getDashboardStatistics]
+    ];
+    const results = await Promise.allSettled(
+      requests.map(([, request]) => request())
+    );
+    results.forEach((result, index) => {
+      const key = requests[index][0];
+      if (result.status === "fulfilled") {
+        if (key === "health") state.health = result.value;
+        if (key === "species") {
+          state.species = Array.isArray(result.value) ? result.value : [];
+          state.speciesError = false;
+        }
+        if (key === "models") {
+          state.models = Array.isArray(result.value) ? result.value : [];
+          state.modelsError = false;
+        }
+        if (key === "comparison") {
+          state.comparison = result.value;
+          state.comparisonError = false;
+        }
+        if (key === "dashboard") {
+          state.dashboard = result.value;
+          state.dashboardError = false;
+        }
+      } else {
+        if (key === "health") state.health = null;
+        if (key === "species") state.speciesError = true;
+        if (key === "models") state.modelsError = true;
+        if (key === "comparison") state.comparisonError = true;
+        if (key === "dashboard") state.dashboardError = true;
+      }
+    });
+    state.healthChecked = true;
+    if (state.models) {
+      const selectedStillExists = state.models.some(
+        model => model.id === state.selectedModel
+      );
+      if (!selectedStillExists) {
+        state.selectedModel = state.models.find(model => model.id === "mobilenetv2")?.id
+          || state.models[0]?.id
+          || "";
+      }
+    }
+    if (button) button.disabled = false;
+    renderAll();
+    if (!state.speciesError && Array.isArray(state.species)) {
+      window.FishTraining?.setSpecies(state.species);
+    }
+  }
 
-  const barWidth = 50;
-  const gap = 20;
-  const startX = 30;
-  const maxVal = 10;
-  const chartH = h - 60;
+  function renderAll() {
+    renderBackendStatus();
+    renderHome();
+    renderModelOptions();
+    renderSpecies();
+    renderModels();
+    renderDashboard();
+    renderPrediction();
+    renderMessages();
+    renderToast();
+    renderSpeciesDetails();
+    showPage(state.page, !window.location.hash);
+    updatePredictControls();
+  }
 
-  values.forEach((v, i) => {
-    const x = startX + i * (barWidth + gap);
-    const barH = (v / maxVal) * chartH;
-    const y = h - 40 - barH;
-    ctx.fillStyle = colors[i];
-    ctx.fillRect(x, y, barWidth, barH || 2);
-    ctx.fillStyle = "#64748b";
-    ctx.font = "10px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(labels[i], x + barWidth / 2, h - 20);
-  });
+  function renderLocalizedState() {
+    showPage(state.page, false);
+    renderAll();
+  }
 
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "12px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("No data collected yet", w / 2, 20);
-}
+  function renderBackendStatus() {
+    const online = state.health?.status === "ok";
+    const statusText = t(
+      online ? "backend.online" : state.healthChecked ? "backend.offline" : "backend.checking"
+    );
+    const sidebarText = element("sidebarStatusText");
+    const sidebarDot = element("sidebarStatusDot");
+    const topStatus = element("topBackendStatus");
+    if (sidebarText) sidebarText.textContent = statusText;
+    if (sidebarDot) {
+      sidebarDot.classList.toggle("online", online);
+      sidebarDot.classList.toggle("offline", state.healthChecked && !online);
+      sidebarDot.classList.toggle("checking", !state.healthChecked);
+    }
+    if (topStatus) {
+      topStatus.textContent = statusText;
+      topStatus.classList.toggle("online", online);
+    }
+  }
 
-// ---------- Species Data ----------
-const SPECIES = [
-  { id: 0, name: "anabas_testudineus", scientific: "Anabas testudineus", khmer: null, folder: "anabas_testudineus", taxonomy: "Anabantiformes / Anabantidae" },
-  { id: 1, name: "barbonymus_gonionotus", scientific: "Barbonymus gonionotus", khmer: null, folder: "barbonymus_gonionotus", taxonomy: "Cypriniformes / Cyprinidae" },
-  { id: 2, name: "channa_micropeltes", scientific: "Channa micropeltes", khmer: null, folder: "channa_micropeltes", taxonomy: "Anabantiformes / Channidae" },
-  { id: 3, name: "channa_striata", scientific: "Channa striata", khmer: null, folder: "channa_striata", taxonomy: "Anabantiformes / Channidae" },
-  { id: 4, name: "pangasianodon_hypophthalmus", scientific: "Pangasianodon hypophthalmus", khmer: null, folder: "pangasianodon_hypophthalmus", taxonomy: "Siluriformes / Pangasiidae" }
-];
+  function renderHome() {
+    setValue("homeSpeciesCount", state.species?.length);
+    setValue("homePredictionCount", state.dashboard?.total_predictions);
+    setValue("homeModelCount", state.models?.length);
+    setValue(
+      "homeSystemStatus",
+      state.healthChecked
+        ? t(state.health?.status === "ok" ? "backend.online" : "backend.offline")
+        : t("backend.checking")
+    );
+    const counts = state.dashboard?.predictions_by_species;
+    renderDistribution(
+      "homeSpeciesDistribution",
+      counts,
+      name => name,
+      state.dashboardError
+    );
+  }
 
-const MODELS = [
-  { id: "yolo26", name: "YOLO26 Classification", status: "Not started", accuracy: "N/A", precision: "N/A", recall: "N/A", f1: "N/A" },
-  { id: "yolov8", name: "YOLOv8 Classification", status: "Not started", accuracy: "N/A", precision: "N/A", recall: "N/A", f1: "N/A" },
-  { id: "mobilenetv2", name: "MobileNetV2", status: "Not started", accuracy: "N/A", precision: "N/A", recall: "N/A", f1: "N/A" }
-];
+  function renderModelOptions() {
+    const select = element("modelSelect");
+    if (!select) return;
+    const selected = state.selectedModel;
+    if (!state.models) {
+      select.innerHTML = `<option value="">${escapeHtml(t("common.notAvailable"))}</option>`;
+      select.disabled = true;
+      return;
+    }
+    select.disabled = state.models.length === 0;
+    if (state.models.length === 0) {
+      select.innerHTML = `<option value="">${escapeHtml(t("models.noModels"))}</option>`;
+      return;
+    }
+    select.innerHTML = state.models.map(model => `
+      <option value="${escapeHtml(model.id)}" ${model.id === selected ? "selected" : ""}>
+        ${escapeHtml(modelName(model.id))}
+      </option>`).join("");
+  }
+
+  function renderSpecies() {
+    const grid = element("speciesGrid");
+    const message = element("speciesMessage");
+    if (!grid || !message) return;
+    message.hidden = !state.speciesError;
+    message.textContent = state.speciesError ? t("species.unavailable") : "";
+    if (!state.species) {
+      grid.innerHTML = `<p class="empty-state">${escapeHtml(t(state.speciesError ? "species.unavailable" : "common.loading"))}</p>`;
+      return;
+    }
+    const filtered = state.species.filter(species => {
+      const searchable = [
+        species.scientific_name,
+        species.class_name,
+        species.class_id
+      ].join(" ").toLocaleLowerCase();
+      return searchable.includes(state.search);
+    });
+    if (filtered.length === 0) {
+      grid.innerHTML = `<p class="empty-state">${escapeHtml(t("species.empty"))}</p>`;
+      return;
+    }
+    grid.innerHTML = filtered.map(species => {
+      const khmerName = species.khmer_name || t("species.notVerified");
+      const taxonomy = species.taxonomy || {};
+      const imageContent = species.image_url
+        ? `<img class="species-card-image"
+            src="${escapeHtml(window.FishAPI.getSpeciesImageUrl(species.class_id))}"
+            alt="${escapeHtml(species.scientific_name)}" loading="lazy">`
+        : `<div class="species-card-mark" aria-hidden="true">◉</div>`;
+      const uploadLabel = species.image_url
+        ? t("species.changeImage")
+        : t("species.uploadImage");
+      return `
+        <article class="species-card">
+          <div class="species-card-visual">
+            ${imageContent}
+            <button class="btn btn-ghost btn-small species-image-upload" type="button"
+              data-upload-species-image="${escapeHtml(species.class_id)}"
+              aria-label="${escapeHtml(uploadLabel)}">${escapeHtml(uploadLabel)}</button>
+            <input id="speciesImageInput-${escapeHtml(species.class_id)}"
+              data-species-image-input="${escapeHtml(species.class_id)}"
+              type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden>
+          </div>
+          <div class="species-info">
+            <p class="species-id">${escapeHtml(t("species.classId"))}: ${escapeHtml(species.class_id)}</p>
+            <h3 class="species-name"><i>${escapeHtml(species.scientific_name)}</i></h3>
+            <p class="species-class-name">${escapeHtml(species.class_name)}</p>
+            <p class="species-khmer"><span>${escapeHtml(t("species.khmerName"))}:</span> ${escapeHtml(khmerName)}</p>
+            <button class="btn btn-ghost btn-small" type="button"
+              data-species-id="${escapeHtml(species.class_id)}">${escapeHtml(t("common.details"))}</button>
+          </div>
+        </article>`;
+    }).join("");
+  }
+
+  function renderSpeciesDetails() {
+    const species = state.selectedSpecies;
+    if (!species) return;
+    const title = element("speciesDialogTitle");
+    const body = element("speciesDialogBody");
+    if (title) title.textContent = species.scientific_name || t("species.detailTitle");
+    if (!body) return;
+    const taxonomy = species.taxonomy || {};
+    const fields = [
+      ["species.classId", species.class_id],
+      ["species.className", species.class_name],
+      ["species.scientificName", species.scientific_name],
+      ["species.khmerName", species.khmer_name || t("species.notVerified")],
+      ["species.order", taxonomy.order],
+      ["species.family", taxonomy.family],
+      ["species.genus", taxonomy.genus]
+    ];
+    body.innerHTML = fields.map(([label, value]) => `
+      <div class="detail-row">
+        <span>${escapeHtml(t(label))}</span>
+        <strong>${escapeHtml(
+          value === null || value === undefined || value === ""
+            ? t("common.notAvailable")
+            : value
+        )}</strong>
+      </div>`).join("");
+  }
+
+  function renderModels() {
+    const grid = element("modelsGrid");
+    const message = element("modelsMessage");
+    if (!grid || !message) return;
+    message.hidden = !state.modelsError;
+    message.textContent = state.modelsError ? t("models.unavailable") : "";
+    if (!state.models) {
+      grid.innerHTML = `<p class="empty-state">${escapeHtml(t(state.modelsError ? "models.unavailable" : "common.loading"))}</p>`;
+      return;
+    }
+    if (state.models.length === 0) {
+      grid.innerHTML = `<p class="empty-state">${escapeHtml(t("models.noModels"))}</p>`;
+      return;
+    }
+    const metrics = state.comparison?.models || [];
+    grid.innerHTML = state.models.map(model => {
+      const row = metrics.find(item => item.model_id === model.id);
+      const statusKey = modelStatusKeys[model.status] || "models.statusError";
+      const fields = [
+        ["models.accuracy", formatPercent(row?.accuracy)],
+        ["models.precision", formatPercent(row?.precision)],
+        ["models.recall", formatPercent(row?.recall)],
+        ["models.f1", formatPercent(row?.f1_score)],
+        ["models.latency", formatLatency(row?.inference_latency_ms_per_image)],
+        ["models.testSamples", formatCount(row?.test_samples)]
+      ];
+      const checkpoint = model.checkpoint
+        ? model.checkpoint.split(/[\\/]/).pop()
+        : t("common.notAvailable");
+      return `
+        <article class="model-card">
+          <div class="model-card-heading">
+            <h3>${escapeHtml(modelName(model.id))}</h3>
+            <span class="model-status-badge status-${escapeHtml(model.status)}">${escapeHtml(t(statusKey))}</span>
+          </div>
+          <div class="model-meta">
+            <p><span>${escapeHtml(t("models.checkpoint"))}</span><strong>${escapeHtml(checkpoint)}</strong></p>
+            <p><span>${escapeHtml(t("models.device"))}</span><strong>${escapeHtml(model.device || t("common.notAvailable"))}</strong></p>
+          </div>
+          <h4 class="model-metrics-title">${escapeHtml(t("models.metrics"))}</h4>
+          ${row ? `<dl class="model-metrics">${fields.map(([label, value]) => `
+            <div class="metric-row"><dt>${escapeHtml(t(label))}</dt><dd>${escapeHtml(value)}</dd></div>
+          `).join("")}</dl>` : `<p class="empty-state compact">${escapeHtml(t("models.evaluationUnavailable"))}</p>`}
+        </article>`;
+    }).join("");
+  }
+
+  function renderDashboard() {
+    const total = state.dashboard?.total_predictions;
+    setValue("dashboardTotalPredictions", total);
+    setValue("dashboardSpeciesCount", state.species?.length);
+    setValue("dashboardLoadedModels", state.health?.models_loaded);
+    const source = state.dashboard?.source;
+    const sourceKey = source === "google_sheets"
+      ? "dashboard.sourceGoogle"
+      : source === "excel_fallback"
+        ? "dashboard.sourceLocal"
+        : "dashboard.sourceUnknown";
+    setValue("dashboardSource", source ? t(sourceKey) : "—");
+    renderDistribution(
+      "dashboardSpeciesDistribution",
+      state.dashboard?.predictions_by_species,
+      value => value,
+      state.dashboardError
+    );
+    renderDistribution(
+      "dashboardModelDistribution",
+      state.dashboard?.predictions_by_model,
+      modelName,
+      state.dashboardError
+    );
+  }
+
+  function renderDistribution(
+    containerId,
+    counts,
+    nameFormatter = value => value,
+    unavailable = false
+  ) {
+    const container = element(containerId);
+    if (!container) return;
+    if (!counts || Object.keys(counts).length === 0) {
+      const key = unavailable ? "dashboard.unavailable" : "dashboard.emptyDistribution";
+      container.innerHTML = `<p class="empty-state">${escapeHtml(t(key))}</p>`;
+      return;
+    }
+    const rows = Object.entries(counts)
+      .map(([name, count]) => [name, Number(count)])
+      .filter(([, count]) => Number.isFinite(count) && count >= 0)
+      .sort((left, right) => right[1] - left[1]);
+    const max = Math.max(...rows.map(([, count]) => count), 0);
+    if (rows.length === 0 || max === 0) {
+      container.innerHTML = `<p class="empty-state">${escapeHtml(t("dashboard.emptyDistribution"))}</p>`;
+      return;
+    }
+    container.innerHTML = rows.map(([name, count]) => {
+      const width = max > 0 ? (count / max) * 100 : 0;
+      return `
+        <div class="distribution-item">
+          <div class="distribution-heading">
+            <span>${escapeHtml(nameFormatter(name))}</span><strong>${escapeHtml(count)}</strong>
+          </div>
+          <div class="distribution-track" aria-hidden="true">
+            <span style="width:${width}%"></span>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  function formatPercent(value) {
+    const numeric = Number(value);
+    return value === null || value === undefined || !Number.isFinite(numeric)
+      ? t("common.notAvailable")
+      : `${(numeric * 100).toFixed(1)}%`;
+  }
+
+  function formatLatency(value) {
+    const numeric = Number(value);
+    return value === null || value === undefined || !Number.isFinite(numeric)
+      ? t("common.notAvailable")
+      : t("models.milliseconds", { value: numeric.toFixed(2) });
+  }
+
+  function formatCount(value) {
+    const numeric = Number(value);
+    return value === null || value === undefined || !Number.isFinite(numeric)
+      ? t("common.notAvailable")
+      : new Intl.NumberFormat(window.FishI18n.getLanguage()).format(numeric);
+  }
+
+  function setValue(id, value) {
+    const target = element(id);
+    if (!target) return;
+    target.textContent = value === null || value === undefined
+      ? "—"
+      : String(value);
+  }
+
+  function setMessage(id, key, type) {
+    state.messages[id] = { key, type };
+    renderMessage(id);
+  }
+
+  function clearMessage(id) {
+    delete state.messages[id];
+    renderMessage(id);
+  }
+
+  function renderMessage(id) {
+    const target = element(id);
+    if (!target) return;
+    const message = state.messages[id];
+    target.hidden = !message;
+    target.textContent = message ? t(message.key) : "";
+    target.classList.toggle("error", message?.type === "error");
+    target.classList.toggle("success", message?.type === "success");
+  }
+
+  function renderMessages() {
+    Object.keys(state.messages).forEach(renderMessage);
+  }
+
+  function showToast(type, key) {
+    state.toast = { type, key };
+    if (state.toastTimer) window.clearTimeout(state.toastTimer);
+    renderToast();
+    state.toastTimer = window.setTimeout(() => {
+      state.toast = null;
+      renderToast();
+    }, 5000);
+  }
+
+  function renderToast() {
+    const region = element("toastRegion");
+    if (!region) return;
+    if (!state.toast) {
+      region.replaceChildren();
+      return;
+    }
+    const toast = document.createElement("div");
+    toast.className = `toast toast-${state.toast.type}`;
+    toast.setAttribute("role", state.toast.type === "error" ? "alert" : "status");
+    const heading = document.createElement("strong");
+    heading.textContent = t(state.toast.type === "error" ? "toast.errorTitle" : "toast.successTitle");
+    const message = document.createElement("span");
+    message.textContent = t(state.toast.key);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "toast-close";
+    close.setAttribute("aria-label", t("toast.dismiss"));
+    close.textContent = "×";
+    close.addEventListener("click", () => {
+      state.toast = null;
+      if (state.toastTimer) window.clearTimeout(state.toastTimer);
+      renderToast();
+    });
+    toast.append(heading, message, close);
+    region.replaceChildren(toast);
+  }
+
+  window.FishApp = Object.freeze({ refreshData });
+
+  document.addEventListener("DOMContentLoaded", async () => {
+    await window.FishI18n.ready;
+    initialize();
+  }, { once: true });
+
+  window.addEventListener("beforeunload", releasePreviewUrl);
+})();

@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.0",
+  "project": "Cambodian Freshwater Fish Species Recognition",
+  "description": "Single source of truth for class-to-index mapping across MobileNetV2, YOLOv8 Classification, and YOLO26 Classification pipelines. Approved Khmer species names are verified.",
+  "num_classes": 5,
+  "classes": [
+    {
+      "class_id": 0,
+      "class_name": "anabas_testudineus",
+      "scientific_name": "Anabas testudineus",
+      "khmer_name": "ត្រីក្រាញ់",
+      "khmer_name_status": "verified",
+      "verification_sources": [
+        "FishBase — https://www.fishbase.se/summary/Anabas-testudineus.html"
+      ],
+      "taxonomy": {
+        "kingdom": "Animalia",
+        "phylum": "Chordata",
+        "class": "Actinopterygii",
+        "order": "Anabantiformes",
+        "family": "Anabantidae",
+        "genus": "Anabas",
+        "species": "Anabas testudineus (Bloch, 1792)"
+      }
+    },
+    {
+      "class_id": 1,
+      "class_name": "barbonymus_gonionotus",
+      "scientific_name": "Barbonymus gonionotus",
+      "khmer_name": "ត្រីឆ្ពិន",
+      "khmer_name_status": "verified",
+      "verification_sources": [
+        "FishBase — https://www.fishbase.se/summary/Barbonymus-gonionotus.html (reports authority as Bleeker, 1849)",
+        "NCBI Taxonomy — https://www.ncbi.nlm.nih.gov/Taxonomy/Browser/wwwtax.cgi?id=381606 (reports authority as Bleeker, 1850)",
+        "ITIS — https://www.itis.gov/servlet/SingleRpt/SingleRpt?search_topic=TSN&search_value=688444 (reports authority as Bleeker, 1850)"
+      ],
+      "authority_note": "Conflicting authority dates exist across sources: FishBase reports 'Bleeker, 1849' while NCBI and ITIS report 'Bleeker, 1850'. No single date is authoritatively resolved here; both are recorded transparently. The species field retains 'Bleeker, 1850' as it is the value cited by NCBI and ITIS, but this is not a definitive resolution.",
+      "taxonomy": {
+        "kingdom": "Animalia",
+        "phylum": "Chordata",
+        "class": "Actinopterygii",
+        "order": "Cypriniformes",
+        "family": "Cyprinidae",
+        "genus": "Barbonymus",
+        "species": "Barbonymus gonionotus (Bleeker, 1850)"
+      }
+    },
+    {
+      "class_id": 2,
+      "class_name": "channa_micropeltes",
+      "scientific_name": "Channa micropeltes",
+      "khmer_name": "ត្រីឆ្តោ",
+      "khmer_name_status": "verified",
+      "verification_sources": [
+        "FishBase — https://www.fishbase.se/summary/Channa-micropeltes.html"
+      ],
+      "taxonomy": {
+        "kingdom": "Animalia",
+        "phylum": "Chordata",
+        "class": "Actinopterygii",
+        "order": "Anabantiformes",
+        "family": "Channidae",
+        "genus": "Channa",
+        "species": "Channa micropeltes (Cuvier, 1831)"
+      }
+    },
+    {
+      "class_id": 3,
+      "class_name": "channa_striata",
+      "scientific_name": "Channa striata",
+      "khmer_name": "ត្រីរ៉ស់",
+      "khmer_name_status": "verified",
+      "verification_sources": [
+        "FishBase — https://www.fishbase.se/summary/Channa-striata.html"
+      ],
+      "taxonomy": {
+        "kingdom": "Animalia",
+        "phylum": "Chordata",
+        "class": "Actinopterygii",
+        "order": "Anabantiformes",
+        "family": "Channidae",
+        "genus": "Channa",
+        "species": "Channa striata (Bloch, 1793)"
+      }
+    },
+    {
+      "class_id": 4,
+      "class_name": "pangasianodon_hypophthalmus",
+      "scientific_name": "Pangasianodon hypophthalmus",
+      "khmer_name": "ត្រីប្រា",
+      "khmer_name_status": "verified",
+      "verification_sources": [
+        "FishBase — https://www.fishbase.se/summary/Pangasianodon-hypophthalmus.html"
+      ],
+      "taxonomy": {
+        "kingdom": "Animalia",
+        "phylum": "Chordata",
+        "class": "Actinopterygii",
+        "order": "Siluriformes",
+        "family": "Pangasiidae",
+        "genus": "Pangasianodon",
+        "species": "Pangasianodon hypophthalmus (Sauvage, 1878)"
+      }
+    }
+  ]
+}

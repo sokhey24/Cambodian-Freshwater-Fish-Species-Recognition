@@ -1,29 +1,38 @@
-# Cambodian Freshwater Fish Species Recognition System
-# General dependencies (PyTorch installed separately — see Stage 3B command below)
+# Cambodian Freshwater Fish Species Recognition System — core requirements
+# Flask + PyTorch + Ultralytics + Excel stack (Python 3.12)
 
-# Backend
-fastapi==0.168.4
-uvicorn[standard]==0.58.0
-python-multipart==0.0.37
-python-dotenv==1.2.4
-pydantic==2.14.4
+# --- Web framework ---
+fastapi>=0.110
+Flask>=3.0
+Flask-CORS>=4.0
+python-dotenv>=1.0
+pydantic-settings>=2.0
+python-multipart>=0.0.9
+uvicorn[standard]>=0.27
 
-# Excel / data
-openpyxl==3.1.5
-pandas==3.1.2
-numpy==2.5.5
+# --- Google Sheets ---
+google-auth>=2.28
+google-api-python-client>=2.120
 
-# Image processing
-opencv-python==5.1.0.95
-Pillow==13.0.0
+# --- Data / Excel ---
+pandas>=2.0
+openpyxl>=3.1
+filelock>=3.13
 
-# Deep learning — TensorFlow CPU (Windows; GPU requires separate CUDA Toolkit + cuDNN)
-tensorflow==2.22.1
+# --- Image / CV ---
+opencv-python>=4.9
+Pillow>=10.0
+numpy>=1.26
 
-# Ultralytics (YOLOv8 / YOLO26 classification)
-ultralytics==8.4.254
+# --- ML ---
+ultralytics>=8.0
+scikit-learn>=1.4
+matplotlib>=3.8
 
-# Evaluation / visualization / testing
-scikit-learn==1.6.1
-matplotlib==3.11.2
-pytest==8.3.3
+# --- Testing ---
+pytest>=8.0
+pytest-xdist>=3.5
+
+# --- PyTorch (CUDA 12.4) installed separately in both virtual environments ---
+# .venv\Scripts\python.exe -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+# .venv_training\Scripts\python.exe -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
